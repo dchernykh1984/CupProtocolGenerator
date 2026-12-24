@@ -13,8 +13,9 @@ import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-# h:mm:ss.f or m:ss.f, with a dot or a comma before the fraction.
-_TIME = re.compile(r"^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$")
+# h:mm:ss.f or m:ss.f, with a dot or a comma before the fraction; a day or longer comes
+# from FinishProtocolGenerator as "1 day 02:03:04.5", "2 days 00:00:01".
+_TIME = re.compile(r"^(?:(?:(\d+) days? )?(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$")
 _NUMBER = re.compile(r"^\d+(?:\.\d+)?$")
 
 
@@ -46,20 +47,24 @@ def normalize_bib(text: str) -> str:
 
 
 def parse_value(text: str) -> float | None:
-    """A result as a number: ``12``, ``2,35``, or a time such as ``0:08.43`` or
-    ``1:02:33.4`` in seconds; None for anything else (``DNF``, a word, a minus)."""
+    """A result as a number: ``12``, ``2,35``, or a time such as ``0:08.43``,
+    ``1:02:33.4`` or ``1 day 02:03:04.5`` in seconds; None for anything else (``DNF``,
+    a word, a minus)."""
     plain = text.strip().replace(",", ".")
     if _NUMBER.match(plain):
         return float(plain)
     time = _TIME.match(plain)
     if time is None:
         return None
-    hours, minutes, seconds = time.groups()
-    # A unit under a larger one stays under 60: "1:75" is no time.
+    days, hours, minutes, seconds = time.groups()
+    # A unit under a larger one stays under it: "1:75" and "1 day 24:00:00" are no time.
     if float(seconds) >= 60 or (hours is not None and int(minutes) >= 60):
         return None
+    if days is not None and int(hours) >= 24:
+        return None
     # Summed in Decimal: "1:08.04" is then the very float "68.04" is, and a tie holds.
-    return float(int(hours or 0) * 3600 + int(minutes) * 60 + Decimal(seconds))
+    whole = int(days or 0) * 86400 + int(hours or 0) * 3600 + int(minutes) * 60
+    return float(whole + Decimal(seconds))
 
 
 def fraction_digits(text: str) -> int:

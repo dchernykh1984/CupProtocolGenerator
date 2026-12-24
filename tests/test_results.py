@@ -14,6 +14,9 @@ from app.results import format_time, fraction_digits, normalize_bib, parse_value
         ("0:08,43", 8.43),
         ("12:05", 725.0),
         ("1:02:33.4", 3753.4),
+        # A race of a day or longer, as FinishProtocolGenerator writes it.
+        ("1 day 02:03:04.5", 93784.5),
+        ("2 days 00:00:01", 172801.0),
     ],
 )
 def test_a_result_is_a_number_or_a_time_in_seconds(text, value):
@@ -30,7 +33,20 @@ def test_a_time_is_the_very_number_its_seconds_are(time, seconds):
 
 
 @pytest.mark.parametrize(
-    "text", ["", "DNF", "dns", "-8.4", "8.4.3", "1:75", "1:60:00", "1 2", "abc"]
+    "text",
+    [
+        "",
+        "DNF",
+        "dns",
+        "-8.4",
+        "8.4.3",
+        "1:75",
+        "1:60:00",
+        "1 2",
+        "1 day",
+        "1 day 24:00:00",
+        "abc",
+    ],
 )
 def test_anything_else_is_no_result(text):
     assert parse_value(text) is None

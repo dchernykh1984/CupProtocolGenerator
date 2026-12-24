@@ -123,9 +123,11 @@ row is skipped.
 
 A bib is compared without spaces, a number without leading zeros, letters in capitals
 (`007` is `7`, `a7` is `A7`). A result is a number (`12`, `2,35`) or a time
-(`8.43`, `0:08.43`, `12:05`, `1:02:33.4`, with a dot or a comma before the fraction) in
-seconds; a unit under a larger one stays under 60. Anything else (`DNF`, a word, a minus)
-is no result. The result is also kept as its source wrote it, to show.
+(`8.43`, `0:08.43`, `12:05`, `1:02:33.4`, with a dot or a comma before the fraction, and
+`1 day 02:03:04.5`, as FinishProtocolGenerator writes a day or longer) in seconds; a unit
+under a larger one stays under it: under 60, the hours beside days under 24. Anything else
+(`DNF`, a word, a minus) is no result. The result is also kept as its source wrote it, to
+show.
 
 ## Athletes and categories
 
