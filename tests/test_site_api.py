@@ -1,6 +1,8 @@
 import http.client
+import http.server
 import io
 import json
+import threading
 import urllib.error
 
 import pytest
@@ -220,3 +222,34 @@ def test_the_upload_reports_a_document_the_site_did_not_take():
     api = SiteApi(opener=opener)
     assert api.upload("tok", {}, section=2) == "bad cell"
     assert api.upload("tok", {}, section=2) == ""
+
+
+class _Moved(http.server.BaseHTTPRequestHandler):
+    """A site at http://localhost that sends everybody there from http://127.0.0.1, as
+    one behind https does from http://."""
+
+    def do_POST(self):
+        # A body left unread resets the connection, and the answer may be lost with it.
+        self.rfile.read(int(self.headers["Content-Length"]))
+        port = self.headers["Host"].rpartition(":")[2]
+        self.send_response(301)
+        self.send_header("Location", f"http://localhost:{port}{self.path}")
+        self.end_headers()
+
+    def do_GET(self):
+        self.send_error(405)
+
+    def log_message(self, *_args):
+        pass
+
+
+def test_a_protocol_lost_on_a_redirect_names_the_address_to_use():
+    with http.server.HTTPServer(("127.0.0.1", 0), _Moved) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_port
+        with pytest.raises(SiteApiError) as lost:
+            SiteApi(f"http://127.0.0.1:{port}").upload("tok", {}, section=2)
+        server.shutdown()
+    assert str(lost.value) == (
+        f"The site's address redirects to http://localhost:{port}: put that there"
+    )

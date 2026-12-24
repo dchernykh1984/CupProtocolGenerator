@@ -71,6 +71,14 @@ class SiteApi:
             with self._opener(request, timeout=self.timeout) as answer:
                 return answer.read()
         except urllib.error.HTTPError as exc:
+            if not isinstance(request, str) and exc.url != request.full_url:
+                # urllib follows a redirect with a GET: the protocol is lost on the way,
+                # and the site's answer blames the request.
+                to = urllib.parse.urlsplit(exc.url)
+                raise SiteApiError(
+                    f"The site's address redirects to {to.scheme}://{to.netloc}: "
+                    "put that there"
+                ) from exc
             raise SiteApiError(f"HTTP {exc.code}: {_detail(exc)}") from exc
         except urllib.error.URLError as exc:
             raise SiteApiError(f"Connection error: {exc.reason}") from exc
