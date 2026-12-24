@@ -11,7 +11,10 @@ from app.site_api import SiteApi, SiteApiError
 
 
 class _Answer:
-    def __init__(self, body: bytes) -> None:
+    status = 200
+
+    def __init__(self, url: str, body: bytes) -> None:
+        self.url = url
         self._body = body
 
     def __enter__(self):
@@ -36,7 +39,8 @@ class _Opener:
         body = self.bodies.pop(0)
         if isinstance(body, Exception):
             raise body
-        return _Answer(body if isinstance(body, bytes) else json.dumps(body).encode())
+        body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        return _Answer(_url(request), body)
 
 
 def _url(request) -> str:
@@ -228,23 +232,32 @@ class _Moved(http.server.BaseHTTPRequestHandler):
     """A site at http://localhost that sends everybody there from http://127.0.0.1, as
     one behind https does from http://."""
 
+    # Its answer to what is sent, and to the GET a redirect makes of it.
+    sends, page = 301, 405
+
     def do_POST(self):
         # A body left unread resets the connection, and the answer may be lost with it.
         self.rfile.read(int(self.headers["Content-Length"]))
         port = self.headers["Host"].rpartition(":")[2]
-        self.send_response(301)
+        self.send_response(self.sends)
         self.send_header("Location", f"http://localhost:{port}{self.path}")
         self.end_headers()
 
     def do_GET(self):
-        self.send_error(405)
+        if self.page == 200:
+            self.send_response(200)
+            self.end_headers()
+        else:
+            self.send_error(self.page)
 
     def log_message(self, *_args):
         pass
 
 
-def test_a_protocol_lost_on_a_redirect_names_the_address_to_use():
-    with http.server.HTTPServer(("127.0.0.1", 0), _Moved) as server:
+@pytest.mark.parametrize(("sends", "page"), [(301, 405), (302, 200), (308, 405)])
+def test_a_protocol_lost_on_a_redirect_names_the_address_to_use(sends, page):
+    site_that_moved = type("_Site", (_Moved,), {"sends": sends, "page": page})
+    with http.server.HTTPServer(("127.0.0.1", 0), site_that_moved) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         port = server.server_port
         with pytest.raises(SiteApiError) as lost:
