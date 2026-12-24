@@ -55,6 +55,25 @@ def _multipart(
     return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
+def _refuse_moved(request: urllib.request.Request | str, answer: Any) -> None:
+    """Say so when the answer to an upload came from another address than the asked one.
+
+    urllib follows a redirect with a GET: the protocol is lost on the way, and the
+    site's answer blames the request, or is the page it ended on. A 307 or a 308 it
+    does not follow, and the address is in the answer.
+    """
+    if isinstance(request, str):
+        return
+    url = answer.url
+    if answer.status in (307, 308):
+        url = urllib.parse.urljoin(url, answer.headers.get("Location", ""))
+    if url != request.full_url:
+        to = urllib.parse.urlsplit(url)
+        raise SiteApiError(
+            f"The site's address redirects to {to.scheme}://{to.netloc}: put that there"
+        )
+
+
 class SiteApi:
     def __init__(
         self,
@@ -69,16 +88,10 @@ class SiteApi:
     def _open(self, request: urllib.request.Request | str) -> bytes:
         try:
             with self._opener(request, timeout=self.timeout) as answer:
+                _refuse_moved(request, answer)
                 return answer.read()
         except urllib.error.HTTPError as exc:
-            if not isinstance(request, str) and exc.url != request.full_url:
-                # urllib follows a redirect with a GET: the protocol is lost on the way,
-                # and the site's answer blames the request.
-                to = urllib.parse.urlsplit(exc.url)
-                raise SiteApiError(
-                    f"The site's address redirects to {to.scheme}://{to.netloc}: "
-                    "put that there"
-                ) from exc
+            _refuse_moved(request, exc)
             raise SiteApiError(f"HTTP {exc.code}: {_detail(exc)}") from exc
         except urllib.error.URLError as exc:
             raise SiteApiError(f"Connection error: {exc.reason}") from exc
