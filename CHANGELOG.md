@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.3](https://github.com/dchernykh1984/CupProtocolGenerator/compare/v0.5.2...v0.5.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **results:** a stage result of a day or longer, written 1 day 02:03:04.5 by the protocol generator, counts in the cup, it is no longer left out without a word ([93c42bf](https://github.com/dchernykh1984/CupProtocolGenerator/commit/93c42bff1a96dbfd8b84a2fb1dc3e03531433b3d))
+* **site:** a cup protocol sent to an address that redirects says which address to put there, not HTTP 405 ([e5fce70](https://github.com/dchernykh1984/CupProtocolGenerator/commit/e5fce702bf4bd907554b83f85f5ca01679f37b7c))
+* **site:** a protocol lost on a redirect is not said to be published when it ends on a page, and one by 307 or 308 names the address to put too ([d142862](https://github.com/dchernykh1984/CupProtocolGenerator/commit/d1428624679127849fda3de2292bf4387eb782d5))
+
 ## [0.5.2](https://github.com/dchernykh1984/CupProtocolGenerator/compare/v0.5.1...v0.5.2) (2026-11-26)
 
 
