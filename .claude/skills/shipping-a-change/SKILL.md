@@ -81,7 +81,8 @@ description: Branch, commit, open a pull request, and drive CI to green in this 
   while the repository's Settings > Actions > General keeps "Allow GitHub Actions to
   create and approve pull requests" ticked.
 - Merging it tags the release, and the same run builds every platform, uploads each
-  download and fails if one is missing (the `verify` job).
+  download and fails if one is missing (the `verify` job). Then `keep-ten-builds` deletes
+  all but the ten newest releases and builds; the tags stay.
 - A missing download is rebuilt with `gh workflow run release-please.yml --ref main -f
   tag=vX.Y.Z`. That run builds the tagged code with `main`'s workflows and uploads every
   platform again.
